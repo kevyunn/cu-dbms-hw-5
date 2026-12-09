@@ -1,0 +1,44 @@
+services:
+  minio:
+    ports: !override ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    environment:
+      MINIO_STORAGE_CLASS_STANDARD: EC:2
+      MINIO_NOTIFY_WEBHOOK_ENABLE_primary: "on"
+      MINIO_NOTIFY_WEBHOOK_ENDPOINT_primary: http://worker:8090
+    volumes:
+      - drive1:/data1
+      - drive2:/data2
+      - drive3:/data3
+      - drive4:/data4
+  cold:
+    image: gowah/minio:RELEASE.2025-04-22T22-12-26Z
+    command: server /archive
+    volumes: [cold-data:/archive]
+    networks: [s3-net]
+  helper:
+    profiles: [tools]
+    environment:
+      REST_API: http://api:8000
+      MC_HOST_local: http://minioadmin:minioadmin@minio:9000
+    volumes:
+      - drive1:/app/drive1
+      - drive2:/app/drive2
+      - drive3:/app/drive3
+      - drive4:/app/drive4
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    depends_on: [minio]
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+    networks: [s3-net]
+
+volumes:
+  drive1:
+  drive2:
+  drive3:
+  drive4:
+  cold-data:
